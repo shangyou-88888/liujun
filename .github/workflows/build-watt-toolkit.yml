@@ -1,0 +1,62 @@
+# Reproducible GitHub Actions build for Watt Toolkit (Steam++) 3.1.0
+# Source: https://github.com/BeyondDimension/SteamTools @ tag 3.1.0 (GPL-3.0)
+# Usage: place at .github/workflows/build.yml in any repo with Actions enabled, then run.
+# Note: Windows target framework MUST be net10.0-windows10.0.19041, otherwise
+#       src/TFM_NETX_WITH_DESKTOP.props defines LINUX and Avalonia uses X11.
+name: Build Watt Toolkit 3.1.0
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout upstream tag 3.1.0
+        uses: actions/checkout@v4
+        with:
+          repository: BeyondDimension/SteamTools
+          ref: refs/tags/3.1.0
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.116
+
+      - name: Pin SDK 10.0.116
+        shell: pwsh
+        run: |
+          [System.IO.File]::WriteAllText('global.json', '{"sdk":{"version":"10.0.116","rollForward":"latestPatch"}}')
+
+      - name: Install macOS workload (needed by multi-target restore)
+        run: dotnet workload install macos
+
+      - name: Publish Avalonia App (net10.0-windows10.0.19041 framework-dependent)
+        run: dotnet publish src/BD.WTTS.Client.Avalonia.App/BD.WTTS.Client.Avalonia.App.csproj -c Release -f net10.0-windows10.0.19041 --self-contained false -o out/dist --nologo
+
+      - name: Build plugin modules
+        shell: pwsh
+        run: |
+          $modules = @('Accelerator','ArchiSteamFarmPlus','Authenticator','GameAccount','GameList','GameTools','SteamIdleCard')
+          foreach ($m in $modules) {
+            $proj = "src/BD.WTTS.Client.Plugins.$m/BD.WTTS.Client.Plugins.$m.csproj"
+            dotnet build $proj -c Release -f net10.0-windows10.0.19041 -o "out/tmp/$m" --nologo
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            New-Item -ItemType Directory -Force -Path "out/modules/$m" | Out-Null
+            Copy-Item "out/tmp/$m/BD.WTTS.Client.Plugins.$m.dll" "out/modules/$m/"
+          }
+
+      - name: Publish Accelerator Helper (Steam++.Accelerator.exe)
+        run: dotnet publish src/BD.WTTS.Client.Plugins.Accelerator.ReverseProxy/BD.WTTS.Client.Plugins.Accelerator.ReverseProxy.csproj -c Release -f net10.0-windows10.0.19041 -r win-x64 --self-contained false -p:PublishSingleFile=true -o out/accelerator --nologo
+
+      - name: Build legacy AppHost (net40)
+        run: dotnet build src/BD.WTTS.Client.AppHost/BD.WTTS.Client.AppHost.csproj -c Release -f net40 -o out/apphost --nologo
+
+      - name: Upload build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: watt-toolkit-3.1.0-win-x64
+          path: out/
+          retention-days: 7
