@@ -1,0 +1,43 @@
+name: Build Watt Toolkit 3.1.0
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-watt-toolkit.yml'
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout upstream tag 3.1.0
+        uses: actions/checkout@v4
+        with:
+          repository: BeyondDimension/SteamTools
+          ref: refs/tags/3.1.0
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Show dotnet info
+        run: dotnet --info
+
+      - name: Publish Avalonia App (net10.0 win-x64 self-contained)
+        run: dotnet publish src/BD.WTTS.Client.Avalonia.App/BD.WTTS.Client.Avalonia.App.csproj -c Release -f net10.0 -r win-x64 --self-contained true -o out/dist --nologo
+
+      - name: Build legacy AppHost (net40)
+        run: dotnet build src/BD.WTTS.Client.AppHost/BD.WTTS.Client.AppHost.csproj -c Release -f net40 -o out/apphost --nologo
+
+      - name: Upload build output
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: watt-toolkit-3.1.0-win-x64
+          path: out/
+          if-no-files-found: warn
+          retention-days: 7
