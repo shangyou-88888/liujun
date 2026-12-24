@@ -35,8 +35,8 @@ jobs:
       - name: Install macOS workload (required by multi-target restore)
         run: dotnet workload install macos
 
-      - name: Publish Avalonia App (net10.0 win-x64 self-contained)
-        run: dotnet publish src/BD.WTTS.Client.Avalonia.App/BD.WTTS.Client.Avalonia.App.csproj -c Release -f net10.0 -r win-x64 --self-contained true -o out/dist --nologo -p:EnableWindowsTargeting=true
+      - name: Publish Avalonia App (net10.0 framework-dependent)
+        run: dotnet publish src/BD.WTTS.Client.Avalonia.App/BD.WTTS.Client.Avalonia.App.csproj -c Release -f net10.0 --self-contained false -o out/dist --nologo
 
       - name: Build legacy AppHost (net40)
         run: dotnet build src/BD.WTTS.Client.AppHost/BD.WTTS.Client.AppHost.csproj -c Release -f net40 -o out/apphost --nologo
