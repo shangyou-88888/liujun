@@ -45,7 +45,7 @@ jobs:
           foreach ($m in $modules) {
             $proj = "src/BD.WTTS.Client.Plugins.$m/BD.WTTS.Client.Plugins.$m.csproj"
             if (Test-Path $proj) {
-              dotnet build $proj -c Release -f net10.0 --no-dependencies -o "out/tmp/$m" --nologo
+              dotnet build $proj -c Release -f net10.0 -o "out/tmp/$m" --nologo
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
               New-Item -ItemType Directory -Force -Path "out/modules/$m" | Out-Null
               Copy-Item "out/tmp/$m/BD.WTTS.Client.Plugins.$m.dll" "out/modules/$m/" -ErrorAction SilentlyContinue
