@@ -1,4 +1,4 @@
-name: Build Watt Toolkit 3.1.0
+name: Build Watt Toolkit Accelerator Helper
 
 on:
   workflow_dispatch:
@@ -29,38 +29,16 @@ jobs:
         run: |
           [System.IO.File]::WriteAllText('global.json', '{"sdk":{"version":"10.0.116","rollForward":"latestPatch"}}')
 
-      - name: Show dotnet info
-        run: dotnet --info
-
-      - name: Install macOS workload (required by multi-target restore)
+      - name: Install macOS workload
         run: dotnet workload install macos
 
-      - name: Publish Avalonia App (net10.0 framework-dependent)
-        run: dotnet publish src/BD.WTTS.Client.Avalonia.App/BD.WTTS.Client.Avalonia.App.csproj -c Release -f net10.0 --self-contained false -o out/dist --nologo
-
-      - name: Build plugin modules
-        shell: pwsh
-        run: |
-          $modules = @('Accelerator','ArchiSteamFarmPlus','Authenticator','GameAccount','GameList','GameTools','SteamIdleCard','Update')
-          foreach ($m in $modules) {
-            $proj = "src/BD.WTTS.Client.Plugins.$m/BD.WTTS.Client.Plugins.$m.csproj"
-            if (Test-Path $proj) {
-              dotnet build $proj -c Release -f net10.0 -o "out/tmp/$m" --nologo
-              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-              New-Item -ItemType Directory -Force -Path "out/modules/$m" | Out-Null
-              Copy-Item "out/tmp/$m/BD.WTTS.Client.Plugins.$m.dll" "out/modules/$m/" -ErrorAction SilentlyContinue
-              Copy-Item "out/tmp/$m/*.exe" "out/modules/$m/" -ErrorAction SilentlyContinue
-            }
-          }
-
-      - name: Build legacy AppHost (net40)
-        run: dotnet build src/BD.WTTS.Client.AppHost/BD.WTTS.Client.AppHost.csproj -c Release -f net40 -o out/apphost --nologo
+      - name: Publish Accelerator Helper
+        run: dotnet publish src/BD.WTTS.Client.Plugins.Accelerator.ReverseProxy/BD.WTTS.Client.Plugins.Accelerator.ReverseProxy.csproj -c Release -f net10.0 -r win-x64 --self-contained false -p:PublishSingleFile=true -o out/accelerator --nologo
 
       - name: Upload build output
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: watt-toolkit-3.1.0-win-x64
-          path: out/
-          if-no-files-found: warn
+          name: accelerator-helper
+          path: out/accelerator/
           retention-days: 7
